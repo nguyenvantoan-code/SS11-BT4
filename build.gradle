@@ -1,0 +1,83 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '4.0.6'
+    id 'io.spring.dependency-management' version '1.1.7'
+    id 'jacoco'
+    id 'info.solidsoft.pitest' version '1.9.12'
+}
+
+group = 'com.re.hackathong'
+version = '0.0.1-SNAPSHOT'
+description = 'SS11-BT4'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+jacoco {
+    toolVersion = "0.8.10"
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter'
+    compileOnly 'org.projectlombok:lombok'
+    developmentOnly 'org.springframework.boot:spring-boot-devtools'
+    annotationProcessor 'org.projectlombok:lombok'
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testCompileOnly 'org.projectlombok:lombok'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testAnnotationProcessor 'org.projectlombok:lombok'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+// Generate JaCoCo HTML report after tests
+tasks.register('jacocoTestReport', JacocoReport) {
+    dependsOn tasks.test
+    reports {
+        xml.required.set(true)
+        csv.required.set(false)
+        html.outputLocation.set(layout.buildDirectory.dir('reports/jacoco'))
+    }
+    // Use Groovy-friendly fileTree variables
+    def classesTree = fileTree(dir: "${project.buildDir}/classes/java/main")
+    classDirectories.setFrom(classesTree)
+    sourceDirectories.setFrom(files("src/main/java"))
+    executionData.setFrom(fileTree(dir: project.buildDir, include: ['jacoco/test.exec', 'jacoco/*.exec']))
+}
+
+// Enforce coverage: require branch coverage >= 80% (adjust threshold as needed)
+tasks.register('jacocoTestCoverageVerification', JacocoCoverageVerification) {
+    dependsOn tasks.test
+    violationRules {
+        rule {
+            limit {
+                counter = 'BRANCH'
+                value = 'COVERED_RATIO'
+                minimum = 0.80
+            }
+        }
+    }
+    executionData.setFrom(fileTree(dir: project.buildDir, include: ['jacoco/test.exec', 'jacoco/*.exec']))
+    classDirectories.setFrom(fileTree(dir: "${project.buildDir}/classes/java/main"))
+    sourceDirectories.setFrom(files("src/main/java"))
+}
+
+// PIT mutation testing defaults (run with: ./gradlew pitest)
+pitest {
+    pitestVersion = '1.9.12'
+    threads = 4
+    outputFormats = ['HTML']
+    targetClasses = ['com.re.hackathong.ss11bt4.*']
+    targetTests = ['com.re.hackathong.ss11bt4.*Test']
+    avoidCallsTo = ['org.slf4j']
+}
+
